@@ -260,6 +260,18 @@ git clone https://github.com/rmahara/20261223-harness-cooking.git</code></pre>
   <tr><td>20往復目に、Claude がコマンドでフォルダの中身を1回確認し、仕様書を作って保存し、直してもう一度保存する</td><td>コマンドの実行前に1回</td><td>ファイルを保存した直後に各1回（計2回）</td></tr>
 </table></div>
 <p>仕様書の例でも <code>PostToolUse</code> のスクリプトは呼ばれます。この研修のスクリプトはそこでファイル名を確認し、<code>recipe.md</code> のときだけ中身をチェックします。</p>
+</details><details><summary>指摘されたら、Claude は必ず直す？</summary>
+
+<p>必ずではありません。体験2と体験3の hook は、作業を止め続ける仕組みではなく、<b>Claude に指摘を届ける仕組み</b>です。指摘を受けた Claude は、直すかどうかを判断します。たとえば、参加者が「確認のために水を2000にして」と頼んでいれば、Claude は指摘を伝えるだけで、2000 のまま終えることがあります。</p>
+<div class="table-scroll"><table>
+  <tr><th scope="col"></th><th scope="col"><code>PostToolUse</code>（体験2）</th><th scope="col"><code>Stop</code>（体験3）</th></tr>
+  <tr><th scope="row">止めるもの</th><td>何も止めません。保存はもう終わっています</td><td>返事を終えるのを<b>1回だけ</b>止めます</td></tr>
+  <tr><th scope="row">指摘のあと</th><td>指摘が Claude に届きます。直すには、もう一度保存が必要です</td><td>Claude は作業に戻り、指摘を受けて直すか、直さない理由を伝えます</td></tr>
+  <tr><th scope="row">2回目</th><td>保存するたびに、毎回チェックします</td><td>指摘のあとの返事は、何も調べずに通します</td></tr>
+</table></div>
+<p><code>Stop</code> が2回目に通すのは、指摘のあとの返事では、hook に渡される <code>stop_hook_active</code> が <code>true</code> になるからです。この研修の読み合わせ役のプロンプトは、最初に「<code>stop_hook_active</code> が true なら、何も調べず ok を true にする」と決めています。これがないと、「直して」「直しません」のやりとりが終わらなくなるおそれがあります。</p>
+<p><code>stop_hook_active</code> は返事ごとに戻ります。次の質問への返事では、また1回目として読み合わせます。</p>
+<p>操作そのものをさせたくないときは、体験1の <code>PreToolUse</code> のように<b>実行前に止める</b>形にします。</p>
 </details>
 <h3>自分の仕事に置き換えてみよう</h3><p>明日から自動で確認してほしいことを、グループで一つ選んでみましょう。</p>
 <div class="step">① 自分のチームで「これだけはAIにやらせたくない」ことを1つ挙げる。→ 体験1（止める）の形にする<br>
