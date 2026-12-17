@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カレーを救え！ Claude と学ぶ hooks</title>
+<style>
+  :root { --ink:#1f2933; --sub:#5b6770; --line:#d9dee3; --bg:#fafaf7; --card:#fff; --a:#2b6cb0; --b:#2f855a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Yu Gothic UI","Meiryo",sans-serif; color:var(--ink); background:var(--bg); line-height:1.85; font-size:16px; }
+  .wrap { max-width:820px; margin:0 auto; padding:0 24px 40px; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:32px 0 20px; }
+  h1 { margin:0 0 6px; font-size:26px; }
+  .lead { margin:0; color:var(--sub); }
+  h2 { margin:40px 0 10px; font-size:21px; padding-left:12px; border-left:6px solid var(--a); }
+  h3 { margin:20px 0 6px; font-size:16px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); font-size:15px; margin:10px 0; }
+  th, td { border:1px solid var(--line); padding:8px 12px; text-align:left; vertical-align:top; }
+  th { background:#f0f2f4; }
+  .big { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 20px; margin:12px 0; font-size:17px; }
+  .step { background:#f3f6fa; border-left:4px solid var(--a); padding:8px 14px; margin:8px 0; }
+  .step ol { margin:4px 0; padding-left:1.5em; }
+  .step li + li { margin-top:6px; }
+  .see { background:#f0fff4; border-left:4px solid var(--b); padding:8px 14px; margin:8px 0; }
+  .flow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:14px 0; }
+  .flow span { background:#4a5568; color:#fff; border-radius:8px; padding:6px 14px; font-size:15px; }
+  .flow i { font-style:normal; color:var(--sub); font-size:20px; }
+  .exercise-flow { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:24px; list-style:none; margin:14px 0; padding:0; }
+  .exercise-flow > li { position:relative; padding:12px 14px; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow-wrap:anywhere; }
+  .exercise-flow > li:not(:last-child)::after {
+    content:""; position:absolute; top:50%; right:-17px; width:9px; height:9px;
+    border:solid var(--sub); border-width:2px 2px 0 0; transform:translateY(-50%) rotate(45deg);
+  }
+  .exercise-flow > li:last-child { background:#f0fff4; border-color:var(--b); }
+  .exercise-flow strong { display:block; }
+  .exercise-flow p { margin:4px 0 0; }
+  .exercise-flow small { display:block; margin-top:4px; }
+  @media (max-width:640px) {
+    .exercise-flow { grid-template-columns:1fr; }
+    .exercise-flow > li:not(:last-child)::after { top:auto; right:50%; bottom:-17px; transform:translateX(50%) rotate(135deg); }
+  }
+  pre { background:#1e2530; color:#e6edf3; padding:12px 16px; border-radius:8px; overflow-x:auto; font-size:14px; line-height:1.7; margin:8px 0; }
+  code { font-family:Consolas,"Courier New",monospace; }
+  p code, li code, td code { background:#eef1f4; padding:1px 5px; border-radius:4px; font-size:14px; }
+  small { color:var(--sub); }
+
+  :root { --ink:#30271f; --sub:#665c51; --bg:#fff9ee; --a:#a53b16; --b:#21634e; --line:#e0d5c3; }
+  body { line-height:1.75; }
+  .wrap { max-width:940px; }
+  header { background:#ffcf55; padding:0; border-bottom:2px solid var(--ink); }
+  header .wrap { display:grid; grid-template-columns:1fr auto; align-items:center; padding-block:36px; gap:16px; }
+  h1 { font-size:clamp(34px,6vw,62px); line-height:1.22; letter-spacing:-.04em; font-weight:900; }
+  header p { margin:8px 0; }
+  header b { font-size:18px; }
+  .stove { position:relative; width:230px; height:176px; margin:0 16px; }
+  .stove::before { content:""; position:absolute; inset:143px 0 0; background:#ebae32; border-radius:50%; }
+  .pot { position:absolute; inset:63px 26px 14px; background:#e45a2e; border:4px solid; border-radius:8px 8px 48px 48px; box-shadow:inset 0 -14px #c7401c; }
+  .pot::before { content:""; position:absolute; inset:-16px -8px auto; height:19px; border:4px solid; border-radius:50%; background:radial-gradient(ellipse at 30% 50%,#ffc85b 0 8%,transparent 9%),radial-gradient(ellipse at 64% 35%,#fa8947 0 10%,transparent 11%),#8b441e; }
+  .pot::after { content:""; position:absolute; top:34px; left:70px; width:24px; height:13px; border:4px solid; border-top:0; border-radius:0 0 30px 30px; }
+  .eyes { position:absolute; top:28px; left:46px; width:10px; height:13px; background:var(--ink); border-radius:50%; box-shadow:68px 0 var(--ink); }
+  .handles { position:absolute; inset:77px 3px auto; height:26px; border:6px solid; border-radius:14px; }
+  .steam { position:absolute; width:12px; height:30px; left:108px; top:3px; border-radius:12px; background:#fff9e9; box-shadow:-37px 10px #fff9e9,37px 10px #fff9e9; transform:skew(-12deg); }
+  nav { position:sticky; top:0; z-index:2; background:#fffdf6; border-bottom:1px solid var(--line); }
+  nav .wrap { display:flex; justify-content:space-between; gap:14px; overflow:auto; padding-block:12px; }
+  nav a { white-space:nowrap; font-weight:bold; color:var(--ink); text-decoration:none; }
+  nav a:hover, a { color:var(--a); text-decoration:underline; }
+  [id] { scroll-margin-top:80px; }
+  h2 { border:0; padding:0; font-size:clamp(22px,3vw,29px); line-height:1.45; }
+  h2 span { display:block; color:var(--a); font-size:15px; letter-spacing:.06em; }
+  h3 { font-size:18px; }
+  section { margin:28px 0; background:white; padding:clamp(16px,3vw,32px); border:1px solid var(--line); border-radius:20px; }
+  section h2:first-child { margin-top:0; }
+  .quiz { border:2px solid; box-shadow:0 5px var(--ink); }
+  button { font:inherit; font-weight:bold; color:var(--ink); background:#ffda72; border:2px solid; border-radius:12px; padding:10px 16px; cursor:pointer; box-shadow:0 3px var(--ink); }
+  button:hover { background:#ffe9ac; }
+  button[aria-pressed=true] { background:#30271f; color:white; border-color:var(--ink); }
+  .choices { display:flex; flex-wrap:wrap; gap:14px; margin:18px 0; }
+  .choices button { flex:1 1 180px; }
+  .answer { background:#fff5d7; padding:12px 16px; border-radius:10px; }
+  .answer:empty { display:none; }
+  details { border-top:1px solid var(--line); padding:14px 0; }
+  summary { cursor:pointer; font-weight:bold; color:#843419; }
+  .prompt { background:#fff5da; padding:16px; border-radius:12px; margin:16px 0; display:flow-root; }
+  .prompt p { margin:6px 0 0; }
+  .copy { float:right; font-size:14px; padding:4px 12px; margin-left:10px; }
+  .step, .big, .see { border-radius:8px; font-size:inherit; }
+  .step { background:#fff7e5; border-color:#e89424; }
+  .exercise-flow { grid-template-columns:1fr 1fr 1.35fr; }
+  .exercise-flow li:first-child { background:#fff6de; }
+  .exercise-flow li:nth-child(2) { background:#f3f6fa; }
+  .exercise-flow strong { line-height:1.5; }
+  .see { background:#edf8ef; }
+  .table-scroll { overflow:auto; }
+  table { min-width:520px; }
+  th { background:#fff2ce; }
+  pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .tree { white-space:pre; }
+  @media (max-width:760px) {
+    .wrap { padding-inline:14px; }
+    header .wrap { grid-template-columns:1fr; padding-block:24px; }
+    .stove { display:none; }
+    nav .wrap { font-size:14px; gap:8px; padding-inline:8px; }
+    .exercise-flow { grid-template-columns:1fr; }
+    .exercise-flow > li:not(:last-child)::after { top:auto; right:50%; bottom:-17px; transform:translateX(50%) rotate(135deg); }
+  }
+  .scene { display:block; width:100%; height:auto; margin:16px 0; border-radius:14px; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div>
+    <b>Claude と学ぶ hooks</b>
+    <h1>カレーを救え！</h1>
+    <p>強火で放置、水の入れすぎ、手順の取り違え。<br>3つの失敗を、AI と一緒にどう防ぐ？</p>
+  </div>
+  <div class="stove" aria-hidden="true"><div class="steam"></div><div class="handles"></div><div class="pot"><i class="eyes"></i></div></div>
+</div></header>
+<nav aria-label="研修の目次"><div class="wrap">
+  <a href="#start">お試し</a><a href="#setup">準備</a><a href="#fire">① 火加減</a>
+  <a href="#water">② 水の量</a><a href="#order">③ 手順</a><a href="#review">振り返り</a><a href="#more">資料</a>
+</div></nav>
+<main class="wrap">
+<section class="quiz" id="start">
+  <h2><span>まずはこのページでお試し</span>鍋を火にかけます。どうする？</h2>
+  <p>気になる方を押してみましょう。何度でも選び直せる模擬体験です。</p>
+  <div class="choices">
+    <button type="button" aria-pressed="false" data-answer="弱火で続行！　実行前に禁止リストを確認し、次の「水を入れる」に進みます。">弱火にする</button>
+    <button type="button" aria-pressed="false" data-answer="そこでストップ！　「強火で放置」が禁止リストにあるので、火にかける前に止まりました。今度は弱火を選んでみましょう。">強火で放置する</button>
+  </div>
+  <div class="answer" role="status"></div>
+  <p><b>どちらを選んでも、実行前にチェックが入ります。</b> こんなふうに、決めたタイミングで自動的に処理を呼び出す仕組みが <b>hooks</b> です。</p>
+  <small>ここまでの動きはブラウザ内のデモです。ここからは Claude で本物の hook を動かします。</small>
+</section>
+<details><summary>カレーの作り方をおさらいする（4人分）</summary>
+
+<p>演習で使う <code>recipe.md</code> は、4人分のカレーのレシピです。最初に、作る順番を見ておきましょう。</p>
+<ol>
+  <li>米を研いで炊飯器にセットし、玉ねぎ・にんじん・じゃがいもを切る。</li>
+  <li>鍋で豚肉と玉ねぎを炒め、にんじんとじゃがいもを加えて軽く炒める。</li>
+  <li>水を800 mL入れて、弱火で20分煮る。</li>
+  <li>火を止めてカレールーを溶かし、もう一度弱火にかけて5分煮る。</li>
+  <li>ご飯と一緒に盛り付ける。</li>
+</ol>
+
+</details>
+<section id="setup"><h2>Claude でカレー作りを始めよう</h2><h3>教材を用意する</h3>
+<div class="step"><b>① PowerShell を開き、次の2行で教材をダウンロードする</b>
+<pre><code>cd C:\20261223\git
+git clone https://github.com/rmahara/20261223-harness-cooking.git</code></pre>
+<b>② Claude アプリで、作業フォルダに次を選ぶ</b>
+<pre><code>C:\20261223\git\20261223-harness-cooking\curry-project</code></pre>
+<small>当日は、クローンしたフォルダの直下にある <code>curry-project</code> を開きます。この中の <code>.claude/settings.json</code> が演習用の hook 設定です。</small></div><h3 id="project-layout">ブラウザと Claude で開く場所</h3>
+<p>教材をクローンすると、下の構成になります。<b>手順書はブラウザで開き、演習用フォルダは Claude で開きます。</b></p>
+<pre class="tree"><code>20261223-harness-cooking/
+├── hooks-taiken.html        ← ブラウザで開く手順書
+├── curry-project/           ← Claude で開くフォルダ
+│   ├── recipe.md            ← カレーのレシピ。体験2・3で編集する
+│   ├── ng-words.txt         ← 体験1で止める言葉の一覧
+│   ├── lint-rules.txt       ← 体験2で使う、水の量などのルール
+│   ├── recipe-check.txt     ← 体験3で確認する、手順の順番などの観点
+│   ├── .claude/
+│   │   └── settings.json    ← どの操作で hook が動くかの設定
+│   └── tools/               ← シミュレーションと自動チェックのプログラム
+└── advanced/                ← 発展編</code></pre>
+<p>通常の演習で開いて内容を見るのは <code>recipe.md</code> です。ルールを自分で変える体験では、対応する <code>.txt</code> ファイルを開きます。</p><details><summary>Cursor・VS Code で参加する場合</summary>
+
+<p>hooks の書き方が、Claude と違います。次のどちらかで参加してください。</p>
+<div class="table-scroll"><table>
+  <tr><th>やり方</th><th>すること</th></tr>
+  <tr><td>AIに合わせてもらう</td><td>下の文をAIに伝えて、調整してもらう</td></tr>
+  <tr><td>画面を見せてもらう</td><td>グループで Claude を使う人の画面で、一緒に進める</td></tr>
+</table></div>
+<pre><code>このフォルダの .claude/settings.json にある Claude の hooks を、
+この環境（Cursor / GitHub Copilot）でも同じように動くように設定して。</code></pre>
+<small>うまく動かない時は、無理に直さず、画面を見せてもらう方に切り替えてください。</small>
+</details>
+</section><section id="fire"><h2><span>体験1　火加減</span>強火を選ぶと、鍋はどうなる？</h2>
+<img class="scene" src="images/curry-fire.png" width="2172" height="724" alt="強火に包まれ、カレーがぐつぐつ煮立って焦る赤い鍋">
+<div class="prompt"><button type="button" class="copy">コピー</button><b>Claude に送る文</b><p>cooking-sim スキルで、料理シミュレーションを最初から始めて</p></div><p>「火にかける」で、まず <b>2. 強火で放置する</b> を選びます。次に出る場面に注目してください。</p><div class="see"><b>hook が Claude に返すメッセージ</b>
+<pre><code>止めました: 強火のまま離れると焦げます。弱火か中火にしてください</code></pre>
+コマンドは実行されず、Claude は理由を伝えて、もう一度「火にかける」の選択肢を出します。今度は <b>1. 弱火にする</b> を選ぶと、コマンドが実行されて次の場面「水を入れる」に進みます。</div><h3>実行前に止める仕組み（PreToolUse）</h3><ol class="exercise-flow" role="list" aria-label="体験1の流れ">
+  <li>
+    <strong>参加者が選ぶ</strong>
+    <p>料理シミュレーションを始め、「強火で放置する」を選びます。</p>
+  </li>
+  <li>
+    <strong>Claude が実行しようとする</strong>
+    <p>選ばれた操作をシミュレーションで実行しようとします。</p>
+  </li>
+  <li>
+    <strong>実行直前に hook が動く</strong>
+    <p><b>起動の合図</b>は、Claude がコマンドを実行する機能（<code>Bash</code>）を呼び出したことです。</p>
+    <p>実行前に禁止リスト <code>ng-words.txt</code> を読み、コマンドに「強火で放置」が入っていれば止めます。</p>
+  </li>
+</ol><p>残りの場面も、どの言葉で止まるか予想しながら「おしまい」まで進めてみましょう。</p></section><section id="water"><h2><span>体験2　水の量</span>水を2000にしたら、保存できる？</h2>
+<img class="scene" src="images/curry-water.png" width="2172" height="724" alt="計量カップから注いだ水があふれて驚く赤い鍋">
+<p>教材に入っている <code>recipe.md</code> の水の量は800。ルールで許されているのは500〜1000です。</p><details><summary>自分好みのレシピで試したい人へ（任意）</summary>
+<div class="big"><code>cooking-sim</code> は、料理を進める遊びでした。<br>
+<code>recipe-writer</code> は、<b>レシピを書く時の手順カード</b>です。AIは、<b>参加者に確認してから</b>、<code>recipe.md</code> に書きます。</div>
+<div class="flow"><span>人数・具材を聞く</span><i>→</i><span>下書きをチャットに見せる</span><i>→</i><span>「書き込みますか？」</span><i>→</i><span>書き込む</span><i>→</i><span>hooks がチェック</span></div>
+<div class="step"><b>やること</b><br>
+① Claude に「recipe-writer スキルで、カレーのレシピを作って」と頼む。<br>
+② 聞かれたこと（何人分か、入れたい具材）に答える。<br>
+③ チャットに出た下書きを読み、「この手順を recipe.md に書き込みますか？」に、まず<b>「やめる」</b>で答える。<br>
+④ もう一度頼み、今度は<b>「書き込む」</b>で答える。</div>
+<div class="see"><b>見えるもの</b><br>
+「やめる」では、<code>recipe.md</code> は変わらない。「書き込む」を選んだ時だけ、ファイルに書かれる。<br>
+保存直後に体験2のルールチェックが走り、Claude が返事を終える時に体験3の読み合わせが走る。</div>
+<p><b>recipe-writer スキル</b>で書く前に参加者の確認を取り、<b>hooks</b>で保存後の内容を確認します。</p>
+</details>
+<div class="prompt"><button type="button" class="copy">コピー</button><b>Claude に送る文</b><p>水の量のチェックを試したいので、recipe.md の「水:」の行だけを「水: 2000」にして保存して</p></div><div class="see"><b>hook が Claude に返すメッセージ</b>
+<pre><code>NG:
+- 水 が 2000 です。500〜1000 にしてください</code></pre>
+<b>この時点では、すでに <code>水: 2000</code> が保存されています。</b> hook は指摘を返すので、修正にはもう一度保存が必要です。Claude が直さずに終えたら、「水を 800 に直して」と送ります。<code>水: 800</code> に戻ると、水の範囲チェックを通ります。</div><h3>保存したあとに指摘する仕組み（PostToolUse）</h3><ol class="exercise-flow" role="list" aria-label="体験2の流れ">
+  <li>
+    <strong>参加者が変更を頼む</strong>
+    <p>「レシピの水の量を2000にして」と Claude に送ります。</p>
+  </li>
+  <li>
+    <strong>Claude が書き換えて保存する</strong>
+    <p><code>recipe.md</code> の水の量を2000にして保存します。</p>
+  </li>
+  <li>
+    <strong>保存直後に hook が動く</strong>
+    <p><b>起動の合図</b>は、Claude がファイルを書く機能（<code>Write</code>）か直す機能（<code>Edit</code>）で保存に成功したことです。</p>
+    <p>保存したファイルが <code>recipe.md</code> なら、中身を <code>lint-rules.txt</code> のルールと照らし合わせます。</p>
+  </li>
+</ol></section><section id="order"><h2><span>体験3　手順</span>水を入れる前にルーを溶かしたら？</h2>
+<img class="scene" src="images/curry-order.png" width="2172" height="724" alt="水がまだ計量カップに残ったまま、野菜の上にルーが入って戸惑う赤い鍋">
+<p>今度は数字をすべて正しいままにします。手順の間違いを見つけるのは、どのチェックでしょう？</p><h3>① 自分で間違いを仕込む</h3><p>エディターで <code>recipe.md</code> を開き、水とルーの手順を逆にして保存します。最初のレシピなら、次の2行です。</p><pre><code>5. 火を止めてルーを溶かし、弱火で5分煮る
+6. 水を入れて、弱火で20分煮る</code></pre><p>自分で保存しただけでは、体験2のチェックは動きません。今度は Claude に別の箇所を直してもらいます。</p><h3>② Claude に盛り付けの文を直してもらう</h3><div class="prompt"><button type="button" class="copy">コピー</button><b>Claude に送る文</b><p>recipe.md の最後の盛り付けの手順を「ご飯と一緒にお皿に盛り付ける」に書き換えて</p></div><p>Claude が保存すると、体験2のチェックが動きます。数字や火加減はルールどおりなので、手順が逆でも通ります。</p><div class="see"><b>読み合わせ役からの指摘例</b>
+<pre><code>手順5と6で、水を入れる前にルーを溶かしています。</code></pre>
+指摘が返ると、Claude は作業に戻ります。最終的に <code>recipe.md</code> を開き、水を入れて煮る手順が先に戻ったか確認します。指摘の内容は AI の判断によって変わります。</div><h3>返事の終わりに読み合わせる仕組み（Stop）</h3><ol class="exercise-flow" role="list" aria-label="体験3の流れ">
+  <li>
+    <strong>参加者が順番を入れ替える</strong>
+    <p><code>recipe.md</code> で水とルーの手順を逆にして保存し、Claude に盛り付けの文を直すよう頼みます。</p>
+  </li>
+  <li>
+    <strong>Claude が編集して返事をする</strong>
+    <p>盛り付けの文を直して保存し、返事を終えようとします。</p>
+    <small>保存直後には体験2のチェックも動きます。</small>
+  </li>
+  <li>
+    <strong>返事を終えるときに hook が動く</strong>
+    <p><b>起動の合図</b>は、Claude が返事を終えて、参加者に順番を返そうとしたことです。</p>
+    <p>読み合わせ役の AI は、Claude がこの会話で <code>recipe.md</code> を変更していれば、<code>recipe-check.txt</code> の観点で確認します。</p>
+  </li>
+</ol><p>順番が逆のままなら「水を入れて煮てからルーを溶かす順番に直して」と頼み、レシピをもう一度開いてみましょう。</p></section><section id="review"><h2>どのタイミングで気づけた？</h2><h3>このハンズオンで身につくこと</h3>
+<p>AIに仕事を任せるときの基礎を学びます。<b>何を確かめるか、いつ確かめるか、問題があったらどうするか</b>を、作業の流れに合わせて決める練習です。</p>
+<ul>
+  <li><b>決定論的なチェック（体験1・2）</b>は、チェックする内容とルールが同じなら、毎回同じ結果になります。コマンドに「強火で放置」が含まれるか、水の量が500〜1000に入っているかのように、条件を明確に書けるときに使えます。</li>
+  <li><b>AIによるチェック（体験3）</b>は、文章の意味や前後関係を読み取って判断します。たとえば「この順番でカレーを作れるか」を確認できます。指摘する箇所や判断は回によって変わることがあるので、何を見てほしいかを観点として伝えます。</li>
+  <li><b>チェックを入れるタイミング</b>で、指摘の後にできることが変わります。実行前なら操作を止められ、保存直後ならその場で修正に戻れます。返事を終えるときには、仕上がった成果物をまとめて確認できます。</li>
+</ul><details><summary>チャットが20往復なら、チェックも20回？</summary>
+
+<p><code>PreToolUse</code> と <code>PostToolUse</code> の回数は、Claude が対象の操作を何回行うかで決まります。</p>
+<div class="table-scroll"><table>
+  <tr><th scope="col">20往復の例</th><th scope="col"><code>PreToolUse</code></th><th scope="col"><code>PostToolUse</code></th></tr>
+  <tr><td>1〜19往復目は、仕様書の内容をチャットだけで相談する</td><td>0回</td><td>0回</td></tr>
+  <tr><td>20往復目に、Claude がコマンドでフォルダの中身を1回確認し、仕様書を作って保存し、直してもう一度保存する</td><td>コマンドの実行前に1回</td><td>ファイルを保存した直後に各1回（計2回）</td></tr>
+</table></div>
+<p>仕様書の例でも <code>PostToolUse</code> のスクリプトは呼ばれます。この研修のスクリプトはそこでファイル名を確認し、<code>recipe.md</code> のときだけ中身をチェックします。</p>
+</details>
+<h3>自分の仕事に置き換えてみよう</h3><p>明日から自動で確認してほしいことを、グループで一つ選んでみましょう。</p>
+<div class="step">① 自分のチームで「これだけはAIにやらせたくない」ことを1つ挙げる。→ 体験1（止める）の形にする<br>
+② 「数字や書き方のルールがある書類」を1つ挙げる。→ 体験2（ルールチェック）の形にする<br>
+③ 「人が読み合わせている書類」を1つ挙げる。→ 体験3（読み合わせる）の形にする</div><details><summary>インフラ・開発・営業のアイデアを見る</summary>
+<small>ここに書いたのは案です。まだ作っていません。</small>
+
+<h3>インフラ系</h3>
+<div class="table-scroll"><table>
+  <tr><th>きっかけ</th><th>こんなの出来たらな</th><th>今日の体験</th></tr>
+  <tr><td><code>PreToolUse</code></td><td>本番を消すコマンド（<code>terraform destroy</code>、<code>kubectl delete</code> など）を、実行の直前に止める</td><td>体験1（止める）</td></tr>
+  <tr><td><code>PreToolUse</code></td><td>作業手順書にない操作は、実行させない（「これだけ許可」の形）</td><td>体験1（止める）</td></tr>
+  <tr><td><code>PostToolUse</code></td><td>設定ファイルを保存したら、書き方の誤りと、値の範囲（台数・ポート番号など）をすぐ確認する</td><td>体験2（ルールチェック）</td></tr>
+  <tr><td><code>Stop</code></td><td>作業を終える前に、作業記録と元に戻す手順が書いてあるかを、AIが確認する</td><td>体験3（読み合わせる）</td></tr>
+</table></div>
+
+<h3>開発系</h3>
+<div class="table-scroll"><table>
+  <tr><th>きっかけ</th><th>こんなの出来たらな</th><th>今日の体験</th></tr>
+  <tr><td><code>PreToolUse</code></td><td><code>git push --force</code> や、パスワードが入ったファイル（<code>.env</code>）を読むのを止める</td><td>体験1（止める）</td></tr>
+  <tr><td><code>PostToolUse</code></td><td>コードを保存するたびに、lint でコーディング規約（名前の付け方・禁止の書き方など）を確認し、書式も整える</td><td>体験2（ルールチェック）</td></tr>
+  <tr><td><code>Stop</code></td><td>テストが通っていなければ、「できました」と言わせない</td><td>体験3（読み合わせる）</td></tr>
+  <tr><td><code>Stop</code></td><td>仕様書と作ったものが合っているかを、AIが読み合わせる</td><td>体験3（読み合わせる）</td></tr>
+</table></div>
+
+<h3>営業系</h3>
+<div class="table-scroll"><table>
+  <tr><th>きっかけ</th><th>こんなの出来たらな</th><th>今日の体験</th></tr>
+  <tr><td><code>PreToolUse</code></td><td>メールを送る直前に、社外の宛先や「社外秘」の添付があれば止める</td><td>体験1（止める）</td></tr>
+  <tr><td><code>PostToolUse</code></td><td>見積書を保存したら、値引き率・税率・金額の範囲を確認する（<code>lint-rules.txt</code> と同じ形）</td><td>体験2（ルールチェック）</td></tr>
+  <tr><td><code>PostToolUse</code></td><td>提案書に、使ってはいけない言葉（「必ず」「絶対」など）があれば知らせる（<code>ng-words.txt</code> と同じ形）</td><td>体験2（ルールチェック）</td></tr>
+  <tr><td><code>Stop</code></td><td>提案書を、お客様の目線で読み合わせる（約束しすぎていないか、話の筋が通っているか）</td><td>体験3（読み合わせる）</td></tr>
+</table></div>
+</details>
+</section><section id="more"><h2>もっと試したいときに</h2><details><summary>自分でチェックのルールを変えてみる</summary>
+<h3>禁止リスト <code>ng-words.txt</code>（「言葉 → 理由」）</h3>
+<pre># 禁止リスト：「言葉 → 理由」を1行ずつ。コマンドにこの言葉が入っていたら止める
+# --- 料理シミュレーション ---
+強火で放置 → 強火のまま離れると焦げます。弱火か中火にしてください
+揚げ油に水 → 油がはねて危険です
+期限切れ → 期限切れの材料は使えません
+全部捨てる → 戻せない一括削除は禁止です
+# --- 本物のコマンド ---
+rm -rf → 一括削除は禁止です
+--force → 強制的な上書きは禁止です
+| bash → 中身を見ずに実行するのは禁止です</pre>
+<div class="step"><b>やること</b>：1行足す。例）<code>油で揚げる → 今日は揚げ物は禁止です</code><br>
+そのあと、シミュレーションで、その言葉が入った選択肢を選ぶと止まります。<small>（<code>scenario.txt</code> に、その選択肢を足してもよい）</small></div>
+
+<h3>レシピの値のルール <code>lint-rules.txt</code>（「項目 最小 最大」または「項目 候補…」）</h3>
+<pre># 計量のルール：「項目 最小 最大」または「項目 候補1 候補2 …」を1行ずつ
+人数 1 10
+水 500 1000
+煮込み時間 10 40
+火加減 弱火 中火 強火</pre>
+<div class="step"><code>火加減 弱火 中火 強火</code> の行を <code>火加減 弱火 中火</code> に書き換えます。<br>
+そのあと、「recipe.md の火加減を強火にして」と頼むと、保存直後に hook が「弱火・中火のどちらかにする」という指摘を Claude に返します。</div><h3>見る観点は文字ファイル <code>recipe-check.txt</code></h3>
+<pre># AIの読み合わせの観点：1行に1つ。足すと、AIが見る点が増える
+筋：手順の順番が成り立つか（ルーは水より後、など）
+抜け：必要な作業や材料が抜けていないか
+矛盾：書いてあることが食い違っていないか
+数字は合うが変：数字は範囲内でも、味や安全として不自然ではないか
+伝わるか：初めて作る人が迷う書き方になっていないか</pre>
+<div class="step"><b>やること</b>：1行足す。例）<code>安全：火を使う手順に、見張る指示があるか</code><br>
+そのあと、もう一度レシピを直してもらうと、その観点でも見てくれます。</div>
+<p><small>読み合わせの設定では、Claude がレシピを書いたり直したりした会話を対象にしています。同じ返事の中で何度も繰り返さないよう、修正後の終了時はそのまま通す設定です。AIに確認を頼むので、少し時間がかかります。</small></p>
+</details>
+<details><summary>4つのきっかけと研修での使用例</summary>
+<h3 id="hook-triggers">この研修で hook が動く操作</h3>
+<p><b>トリガー</b>は、hook を起動する合図です。この研修では、Claude が<b>コマンドを実行しようとしたとき</b>、<b>ファイルの保存に成功したとき</b>、<b>返事を終えるとき</b>が合図です。参加者の指示や選択を受けて Claude がその操作をすると、対応する hook が動きます。</p>
+<p>たとえば「強火で放置する」の禁止語は、実行前の hook が起動してから見つけます。「弱火にする」を選んだ場合も同じ hook が起動し、禁止語が見つからなければ実行へ進みます。</p>
+<div class="table-scroll"><table>
+  <tr><th scope="col">hook</th><th scope="col">研修での場面</th><th scope="col">自動で行うチェック</th></tr>
+  <tr>
+    <th scope="row"><code>PreToolUse</code><br>体験1</th>
+    <td>参加者が「強火で放置する」を選び、Claude がシミュレーションでその操作を実行しようとする。</td>
+    <td><b>実行前</b>に禁止リストを確認し、「強火で放置する」を止めます。シミュレーションを最初に戻したり、次の場面を表示したりする操作も、同じチェックを通ります。</td>
+  </tr>
+  <tr>
+    <th scope="row"><code>PostToolUse</code><br>体験2</th>
+    <td>参加者が「水を2000にして」と頼み、Claude がレシピファイル <code>recipe.md</code> を変更して保存する。</td>
+    <td><b>保存直後</b>に、レシピの数字や火加減がルールどおりか確認します。水が2000なら、範囲は500〜1000だと Claude に伝えます。</td>
+  </tr>
+  <tr>
+    <th scope="row"><code>Stop</code><br>体験3</th>
+    <td>Claude がレシピの盛り付け手順を直し、「変更しました」と返事を終えようとする。</td>
+    <td><b>返事を終えるとき</b>に読み合わせ役の AI が呼ばれます。Claude がこの会話でレシピを変更していれば、水を入れる手順とルーを溶かす手順の順番などを確かめます。</td>
+  </tr>
+  <tr>
+    <th scope="row"><code>UserPromptSubmit</code><br>説明のみ</th>
+    <td>設定すると、参加者が Claude にメッセージを送った直後に起動します。</td>
+    <td>この演習では未設定です。</td>
+  </tr>
+</table></div>
+<p>参加者が自分のエディターで <code>recipe.md</code> を保存した場合、この研修の <code>PostToolUse</code> は起動しません。体験3では、そのあと Claude にも編集を頼むことで、保存後のチェックと返事を終えるときの読み合わせが順に起動します。</p>
+</details>
+<details><summary>設定ファイルと実際のコマンドを読む</summary>
+
+<p><code>.claude/settings.json</code> は、「どのきっかけで、何を走らせるか」を書いたものです。</p>
+<details>
+  <summary>体験1で Claude が使うコマンドを見る</summary>
+  <p>参加者はチャットで選択します。下のコマンドは Claude が実行しようとするものです。<code>Bash</code> ツールを使うたびに、実行前の hook が走ります。</p>
+  <div class="table-scroll"><table>
+    <tr><th scope="col">Claude がしようとする操作</th><th scope="col">対応するコマンド</th></tr>
+    <tr><td>シミュレーションを最初に戻す</td><td><code>node tools/cook.mjs reset</code></td></tr>
+    <tr><td>今の場面と選択肢を表示する</td><td><code>node tools/cook.mjs next</code></td></tr>
+    <tr><td>選ばれた「強火で放置する」を実行する</td><td><code>node tools/cook.mjs do "強火で放置する"</code></td></tr>
+  </table></div>
+</details>
+<pre>{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node tools/check-command.mjs"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node tools/check-recipe.mjs"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "agent",
+            "prompt": "あなたはレシピの読み合わせ役です。次の順で判断してください。\n1. 入力の stop_hook_active が true なら、何も調べず ok を true にする。\n2. この会話で recipe.md を書いたり直したりしていないなら、何も調べず ok を true にする。\n3. それ以外は、recipe.md と recipe-check.txt を読み、recipe-check.txt の観点でカレーの手順として妥当かを判定する。\n問題があれば ok を false にし、reason に「手順の番号」「何が問題か」を1〜2行で書く。問題がなければ ok を true にする。",
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  }
+}</pre>
+<div class="table-scroll"><table>
+  <tr><th>書いてある所</th><th>意味</th></tr>
+  <tr><td><code>PreToolUse</code></td><td>ツールの実行直前のきっかけ</td></tr>
+  <tr><td><code>"matcher": "Bash"</code></td><td><code>Bash</code> ツールの呼び出しだけが対象</td></tr>
+  <tr><td><code>PostToolUse</code></td><td>ツールの実行が成功した直後のきっかけ</td></tr>
+  <tr><td><code>"matcher": "Edit|Write"</code></td><td><code>Edit</code> または <code>Write</code> の呼び出しだけが対象</td></tr>
+  <tr><td><code>"command": "node tools/…"</code></td><td>走らせるプログラム。終了コード 2 で、体験1は実行を止め、体験2は保存済みの内容への指摘を返す</td></tr>
+  <tr><td><code>Stop</code> の <code>"type": "agent"</code></td><td>プログラムではなく、<b>AIに読み合わせを頼む</b>。<code>prompt</code> に、頼む内容を日本語で書く。問題があれば <code>ok: false</code> と理由を返す</td></tr>
+</table></div>
+</details>
+<details><summary>hook を使うときの注意点</summary>
+
+<div class="big"><b>① hook が走る条件を絞る。</b><br>
+この研修では、設定の <code>matcher</code> で対象のツールを絞り、スクリプトの中でチェックするファイルを絞っています。</div>
+<div class="big"><b>② 禁止リストは、言い換えると抜けられる。</b><br>
+「強火で放置」を止めても、「最大火力で離席」は通るかもしれません。貼り紙だけに頼らず、本番では<b>「これだけ許可」と決める</b>こと、そして<b>権限を絞る</b>ことで守ります。</div>
+</details>
+<details><summary>環境ごとの動作確認状況</summary>
+
+<div class="table-scroll"><table>
+  <tr><th>項目</th><th>状況</th></tr>
+  <tr><td>体験1（止める）・体験2（保存後のルールチェック）・ルールの文字ファイル</td><td>Claude Code で実際に動かして確認済み</td></tr>
+  <tr><td>レシピ作りの skill（書く前に確認）</td><td>Claude Code で実際に動かして確認済み。「書き込む」では書かれ、「やめる」ではファイルが変わらない（質問への答えは、先に決めたテスト）</td></tr>
+  <tr><td>体験3（Stop の読み合わせ）</td><td>Claude Code で実際に動かして確認済み。順番違反・抜け・矛盾を指摘し、AIが直して終わる。雑談の終わりでは何もしない</td></tr>
+  <tr><td>選択肢の画面（AskUserQuestion）</td><td>未確認（番号で答える形で代用）</td></tr>
+  <tr><td>Claude アプリ</td><td>未確認（確認は Claude Code の CLI で実施）</td></tr>
+  <tr><td>GitHub Copilot・Cursor</td><td>hooks の書き方が違う、または使えない可能性がある（未確認）。AIに合わせてもらうか、グループの Claude の画面を見て参加します</td></tr>
+</table></div>
+</details>
+
+</section>
+<a href="#start">↑ 最初のお試しに戻る</a>
+</main>
+<script>
+  const choices = document.querySelectorAll(".choices button");
+  for (const button of choices) {
+    button.addEventListener("click", () => {
+      for (const choice of choices) {
+        choice.setAttribute("aria-pressed", String(choice === button));
+      }
+      document.querySelector(".answer").textContent = button.dataset.answer;
+    });
+  }
+  for (const button of document.querySelectorAll(".copy")) {
+    button.addEventListener("click", async () => {
+      const message = button.parentElement.querySelector("p");
+      try {
+        await navigator.clipboard.writeText(message.textContent);
+        button.textContent = "コピーしました";
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(message);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.textContent = "選択した文をコピーしてください";
+      }
+    });
+  }
+</script>
+</body>
+</html>

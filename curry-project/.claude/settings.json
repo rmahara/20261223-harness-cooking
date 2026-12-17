@@ -1,0 +1,37 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node tools/check-command.mjs"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node tools/check-recipe.mjs"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "agent",
+            "prompt": "あなたはレシピの読み合わせ役です。次の順で判断してください。\n1. 入力の stop_hook_active が true なら、何も調べず ok を true にする。\n2. この会話で recipe.md を書いたり直したりしていないなら、何も調べず ok を true にする。\n3. それ以外は、recipe.md と recipe-check.txt を読み、recipe-check.txt の観点でカレーの手順として妥当かを判定する。\n問題があれば ok を false にし、reason に「手順の番号」「何が問題か」を1〜2行で書く。問題がなければ ok を true にする。",
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  }
+}

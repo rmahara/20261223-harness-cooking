@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ハーネス設計ハンズオン｜カレーで学ぶ</title>
+<style>
+  :root { --ink:#1f2933; --sub:#5b6770; --line:#d9dee3; --bg:#fafaf7; --card:#fff;
+          --plan:#2b6cb0; --auto:#2f855a; --ai:#b7791f; --human:#c53030; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Yu Gothic UI","Meiryo",sans-serif; color:var(--ink); background:var(--bg); line-height:1.75; }
+  header { padding:40px 24px 28px; background:#fff; border-bottom:1px solid var(--line); }
+  .wrap { max-width:960px; margin:0 auto; padding:0 24px; }
+  header .wrap { padding:0; }
+  h1 { margin:0 0 8px; font-size:28px; }
+  h2 { margin:48px 0 12px; font-size:22px; padding-left:12px; border-left:6px solid var(--plan); }
+  h3 { margin:28px 0 8px; font-size:17px; }
+  p, li { font-size:15px; }
+  .lead { color:var(--sub); margin:0; }
+  nav { position:sticky; top:0; background:#fff; border-bottom:1px solid var(--line); z-index:5; }
+  nav .wrap { display:flex; gap:16px; flex-wrap:wrap; padding:10px 24px; font-size:13px; }
+  nav a { color:var(--plan); text-decoration:none; }
+  table { width:100%; border-collapse:collapse; background:var(--card); font-size:14px; margin:12px 0; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f0f2f4; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 20px; margin:14px 0; }
+  .flow { display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; margin:16px 0; }
+  .flow div { flex:1 1 150px; border-radius:8px; padding:10px 12px; color:#fff; font-size:13px; }
+  .flow b { display:block; font-size:15px; }
+  .flow .arrow { flex:0 0 auto; background:none; color:var(--sub); align-self:center; padding:0; font-size:20px; min-width:0; }
+  .c-plan { background:var(--plan); } .c-auto { background:var(--auto); } .c-ai { background:var(--ai); } .c-human { background:var(--human); } .c-run { background:#4a5568; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px; color:#fff; margin-right:6px; }
+  pre { background:#1e2530; color:#e6edf3; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:13px; line-height:1.6; margin:10px 0; }
+  code { font-family:Consolas,"Courier New",monospace; }
+  p code, li code, td code { background:#eef1f4; padding:1px 5px; border-radius:4px; font-size:13px; }
+  .note { border-left:4px solid var(--ai); background:#fffaf0; padding:10px 14px; margin:12px 0; font-size:14px; }
+  .goal { border-left:4px solid var(--auto); background:#f0fff4; padding:10px 14px; margin:12px 0; font-size:14px; }
+  label.step { display:block; padding:6px 0; cursor:pointer; }
+  label.step input { margin-right:8px; }
+  .time { color:var(--sub); font-size:13px; font-weight:normal; }
+  footer { margin:56px 0 40px; color:var(--sub); font-size:13px; text-align:center; }
+  @media print { nav { display:none; } body { background:#fff; } pre { white-space:pre-wrap; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>ハーネス設計ハンズオン｜カレーで学ぶ</h1>
+    <p class="lead">各部・各チームの推進者向け ／ 個人ワーク＋グループワーク</p>
+  </div>
+</header>
+
+<nav><div class="wrap">
+  <a href="#overview">全体像</a>
+  <a href="#p0">Part0 AGENTS.md</a><a href="#p1">Part1 段取り</a><a href="#p2">Part2 lint</a><a href="#p3">Part3 hooks</a>
+  <a href="#p4">Part4 タスク管理</a><a href="#p5">Part5 禁止コマンド</a><a href="#p6">Part6 AI読み合わせ</a><a href="#p7">Part7 グループ</a><a href="#wrap">まとめ</a><a href="#facil">進行メモ</a>
+</div></nav>
+
+<main class="wrap">
+
+<h2 id="overview">0. 全体像：カレーをプロジェクトに見立てる</h2>
+<p>「カレーのレシピを作って、調理に入る」までを1つのプロジェクトとします。作る前に3つのチェックを通し、直せるうちに失敗を見つけます。</p>
+
+<div class="flow">
+  <div class="c-plan"><b>① 段取り</b>人がレシピを書く</div><div class="arrow">→</div>
+  <div class="c-auto"><b>② 自動チェック</b>lint が計量する</div><div class="arrow">→</div>
+  <div class="c-ai"><b>③ AIチェック</b>レシピの読み合わせ</div><div class="arrow">→</div>
+  <div class="c-human"><b>④ 人の承認</b>店主が決める</div><div class="arrow">→</div>
+  <div class="c-run"><b>⑤ 実行</b>調理する</div>
+</div>
+
+<table>
+  <tr><th>ハーネスの部品</th><th>カレーでの姿</th><th>このハンズオンの道具</th></tr>
+  <tr><td>工程タスク管理</td><td>段取り表（レシピの手順）</td><td><code>recipe.md</code></td></tr>
+  <tr><td>自動チェック</td><td>計量（水は800ml、など）</td><td><code>lint.mjs</code>（Node.js）</td></tr>
+  <tr><td>自動で走らせる仕組み</td><td>台所のセンサー</td><td>hooks（Claude Code／GitHub Copilot。書き方はツールごとに違う）</td></tr>
+  <tr><td>AIチェック</td><td>レシピの読み合わせ（作る前の味見）</td><td>AIツール ＋ <code>read-recipe.md</code>（読み合わせの指示文）</td></tr>
+  <tr><td>禁止コマンド</td><td>厨房の貼り紙（これは絶対やらない）</td><td>PreToolUse hook（実行の直前に止める）</td></tr>
+  <tr><td>人の確認</td><td>店主の承認</td><td>参加者自身</td></tr>
+</table>
+
+<div class="goal"><b>今日のゴール：</b>
+「数字で止められる失敗は機械に任せる。数字にならない失敗はAIに見てもらう。最後は人が決める」という分担を、自分の手で体験し、自部署の仕事に置き換えて設計できるようになる。</div>
+
+<p>前提：Node.js と、AIツール（Claude Code・Cursor・GitHub Copilot のどれか）が使え、作業フォルダ <code>curry-project</code> を開いた状態から始めます。作るファイルは次のとおりです。</p>
+<pre><code>curry-project/
+├─ AGENTS.md          ← AIの進め方ルール：全ツール共通（Part0・Part4）
+├─ CLAUDE.md          ← Claude Code 用。AGENTS.md を読み込むだけ（Part0）
+├─ recipe.md          ← 人が書くレシピ（Part1）
+├─ lint.mjs           ← 自動チェック（Part2）
+├─ on-save.mjs        ← 保存されたファイルに合うチェックだけを走らせる（Part3）
+├─ tasks.md           ← AIの作業表（Part4）
+├─ gate.mjs           ← 関所：順番と完成を見る（Part4）
+├─ scenario.json      ← 料理シミュレーションの場面と選択肢（Part5）
+├─ cook.mjs           ← 台本を進める道具（Part5）
+├─ rules.mjs          ← 禁止リスト（Part5）
+├─ choose.mjs         ← 番号入力を直接実行する hook（Part5 発展）
+├─ block-danger.mjs   ← 禁止コマンドの関所（Part5）
+├─ read-recipe.md     ← AIの読み合わせ指示：全ツール共通（Part6）
+└─ （hooks の設定ファイル。置き場所はツールで違う → Part3）
+   Claude Code: .claude/settings.json
+   GitHub Copilot: .github/hooks/curry.json
+（skill）Claude Code: .claude/skills/cooking-sim/SKILL.md、cooking-sim-auto/SKILL.md（Part5）</code></pre>
+
+<h2 id="p0">Part0　AIの取扱説明書を作る（AGENTS.md）</h2>
+<p><b>狙い：</b>AIに毎回言わなくても、プロジェクトの決まりごとを読ませる。ここが「ハーネス」の土台です。使うAIツールが違っても、同じルールを使えるようにします。</p>
+
+<h3>0-1. ツールごとの違い</h3>
+<table>
+  <tr><th>使うツール</th><th>ルールの置き場所</th><th>このハンズオンでの扱い</th></tr>
+  <tr><td>Claude Code</td><td><code>CLAUDE.md</code></td><td>中身は <code>@AGENTS.md</code> の1行だけ。本体は AGENTS.md に置く</td></tr>
+  <tr><td>Cursor</td><td><code>AGENTS.md</code>（ほかに <code>.cursor/rules/</code>）</td><td>AGENTS.md をそのまま使う</td></tr>
+  <tr><td>GitHub Copilot</td><td><code>AGENTS.md</code>（ほかに <code>.github/copilot-instructions.md</code>）</td><td>AGENTS.md をそのまま使う</td></tr>
+</table>
+<div class="note">AGENTS.md は、複数のAIツールが読める共通の取扱説明書です。ただし各ツールで読み込みの設定や対応状況が違うことがあります。当日の前に、自分のツールで「ルールを読んでいるか」を確認してください（確認のしかたは 0-3）。</div>
+
+<h3>0-2. 手順</h3>
+<label class="step"><input type="checkbox"><code>AGENTS.md</code> を下の内容で作る</label>
+<label class="step"><input type="checkbox">Claude Code の人だけ：<code>CLAUDE.md</code> を作り、<code>@AGENTS.md</code> の1行だけ書く</label>
+<label class="step"><input type="checkbox">Cursor・Copilot の人：そのまま次へ（AGENTS.md を読ませる）</label>
+
+<h3>AGENTS.md（最初の版）</h3>
+<pre><code># カレー作りプロジェクト
+
+## 目的
+カレーのレシピ（recipe.md）を作る。作る前に、チェックを通してから調理に入る。
+
+## 守ること
+- recipe.md の数字（水・煮込み時間など）は、node lint.mjs recipe.md が OK になる範囲にする。
+- 数字は単位を付けず、数字だけを書く。
+- 分からないことは、推測で進めず、人に聞く。</code></pre>
+
+<h3>CLAUDE.md（Claude Code の人だけ）</h3>
+<pre><code>@AGENTS.md</code></pre>
+
+<h3>0-3. 読んでいるか確かめる</h3>
+<label class="step"><input type="checkbox">AIに「このプロジェクトの決まりごとを3つ言って」と聞く</label>
+<label class="step"><input type="checkbox">AGENTS.md に書いた内容（数字だけ・lint を通す・推測しない）が返ってくれば、読めている</label>
+<div class="note">返ってこない場合は、そのツールが AGENTS.md を読む設定になっていない可能性があります。設定を確認するか、チャットに AGENTS.md の中身を貼って始めても、このハンズオンは進められます。</div>
+
+<div class="goal"><b>ここで伝えること：</b>
+ルールは「毎回お願いする」のではなく「ファイルに書いておく」。人が変わっても、AIが変わっても、同じ決まりで動きます。</div>
+
+<h2 id="p1">Part1　段取り：人がレシピを書く</h2>
+<p><b>狙い：</b>工程（手順）を文字にして、チェックの対象を作る。ここは普段AIに頼む部分ですが、今回は人が書きます。</p>
+
+<h3>手順</h3>
+<label class="step"><input type="checkbox">下の「お手本レシピ」を <code>recipe.md</code> として保存する</label>
+<label class="step"><input type="checkbox">自分のやり方に1〜2か所アレンジを加える（具材を変える、など）</label>
+<label class="step"><input type="checkbox"><b>わざと</b>1か所だけ分量を外す（例：水を 2000ml にする）</label>
+<label class="step"><input type="checkbox">外した場所は隣の人に言わない（Part2・5 で当ててもらう）</label>
+
+<h3>お手本レシピ（<code>recipe.md</code>）</h3>
+<pre><code># カレーライス
+
+人数: 4
+水: 800
+煮込み時間: 20
+火加減: 弱火
+
+## 材料
+- 玉ねぎ 2個
+- にんじん 1本
+- じゃがいも 2個
+- 豚肉 300g
+- カレールー 1箱
+
+## 手順
+1. 米を研いで炊飯器にセットする
+2. 玉ねぎの皮をむいて切る。にんじん・じゃがいもも切る
+3. 鍋で豚肉と玉ねぎを炒める
+4. にんじん・じゃがいもを加えて軽く炒める
+5. 水を入れて、弱火で20分煮る
+6. 火を止めてルーを溶かし、弱火で5分煮る
+7. ご飯と一緒に盛り付ける</code></pre>
+<div class="note">単位の読み方：<code>水</code> は ml、<code>煮込み時間</code> は分です。数字だけを書きます（lint が読みやすくするため）。</div>
+
+<h2 id="p2">Part2　自動チェック：lint で止まる→直す</h2>
+<p><b>狙い：</b>数字で白黒が付くことは、機械に必ず測らせる。人の目視は抜ける。</p>
+
+<h3>2-1. lint とは何か</h3>
+<p><b>lint（リント）</b>は、「あらかじめ決めたルール」に、書いたものを機械的に当てはめて、合う／合わないを返す道具です。名前は、服に付いた糸くず（lint）を取るブラシから来ています。</p>
+<ul>
+  <li>もとはプログラムの書き方をチェックする道具（ESLint など）。いまは文書や設定ファイルにも使われます。</li>
+  <li>身近な例：Excel の「入力規則」。数字だけの欄に文字を入れると、エラーで止まります。あれと同じ考え方です。</li>
+  <li>意味は考えません。ルールに合うかだけを見ます。だから速くて、毎回同じ答えが返ります。</li>
+</ul>
+
+<h3>2-2. 仕組み（3ステップ）</h3>
+<div class="flow">
+  <div class="c-plan"><b>① 読む</b>ファイルを開く</div><div class="arrow">→</div>
+  <div class="c-auto"><b>② 比べる</b>ルールに当てはめる</div><div class="arrow">→</div>
+  <div class="c-human"><b>③ 返す</b>OK か NG と、理由</div>
+</div>
+<table>
+  <tr><th>ステップ</th><th>カレーでの例</th></tr>
+  <tr><td>① 読む</td><td><code>recipe.md</code> の「水: 800」を読み取る</td></tr>
+  <tr><td>② 比べる</td><td>ルール「水は 500〜1000」と比べる</td></tr>
+  <tr><td>③ 返す</td><td>範囲内なら OK。外れていれば NG と理由を出し、「止まれ」の合図（終了コード 2）を返す</td></tr>
+</table>
+<div class="note">「止まれ」の合図が大事です。人がメッセージを読まなくても、続きの作業を止められます。Part3 の hooks は、この合図を使います。</div>
+
+<h3>2-3. 正常と異常の例（先に見るだけ）</h3>
+<p>lint が見ている項目と、その例です。</p>
+<table>
+  <tr><th>入力（recipe.md の一部）</th><th>lint の答え</th><th>なぜ？</th></tr>
+  <tr><td><code>水: 800</code></td><td>正常（OK）</td><td>500〜1000 の範囲内</td></tr>
+  <tr><td><code>水: 2000</code></td><td>異常（NG）</td><td>範囲を超えている</td></tr>
+  <tr><td>「水」の行がない</td><td>異常（NG）</td><td>必須の項目が抜けている</td></tr>
+  <tr><td><code>火加減: 弱火</code></td><td>正常（OK）</td><td>決まった3択のどれか</td></tr>
+  <tr><td><code>火加減: 超強火</code></td><td>異常（NG）</td><td>決まった言葉ではない</td></tr>
+</table>
+
+<h3>2-4. 体験：自分の手で正常と異常を出す</h3>
+<label class="step"><input type="checkbox">下のコードを <code>lint.mjs</code> として保存する</label>
+<label class="step"><input type="checkbox"><b>正常：</b>Part1 のお手本レシピのまま <code>node lint.mjs recipe.md</code> を実行する → 「OK」が出る</label>
+<label class="step"><input type="checkbox"><b>異常1：</b><code>recipe.md</code> の水を <code>2000</code> に変えて再実行する → NG が出る</label>
+<label class="step"><input type="checkbox"><b>異常2：</b>水の行を消して再実行する → 「水 が書かれていません」が出る</label>
+<label class="step"><input type="checkbox"><b>異常3：</b>火加減を <code>超強火</code> にして再実行する → NG が出る</label>
+<label class="step"><input type="checkbox">元に戻して OK を確認する。そのあと、Part1 で自分が外した分量が止まることを確認し、直す</label>
+<label class="step"><input type="checkbox">ルールを1つ自分で足す（例：ルーは1箱まで、手順は5つ以上、など）</label>
+
+<h3>画面に出る結果の例</h3>
+<pre><code>【正常】
+&gt; node lint.mjs recipe.md
+OK: 計量は全部通りました
+
+【異常：水 2000】
+&gt; node lint.mjs recipe.md
+NG:
+- 水 が 2000ml です。500〜1000ml にしてください
+
+【異常：水の行なし】
+NG:
+- 水 が書かれていません
+
+【異常：火加減 超強火】
+NG:
+- 火加減は 弱火・中火・強火 のどれかです（今: 超強火）</code></pre>
+<div class="note">結果の文は、NG が複数あると行が増えます。メッセージには「どこが・どう違うか・どう直すか」が入っています。これは Part3 で AI が自分で直すときの手がかりにもなります。</div>
+
+<h3>lint.mjs</h3>
+<pre><code>import { readFileSync } from "node:fs";
+
+const file = process.argv[2] ?? "recipe.md";
+const text = readFileSync(file, "utf8");
+const errors = [];
+
+// 「ラベル: 数字」を読む
+const num = (label) => {
+  const m = text.match(new RegExp(`^${label}:\\s*(\\d+)`, "m"));
+  return m ? Number(m[1]) : null;
+};
+const word = (label) => {
+  const m = text.match(new RegExp(`^${label}:\\s*(\\S+)`, "m"));
+  return m ? m[1] : null;
+};
+
+// 数字の範囲を見る
+const checkRange = (label, min, max, unit) => {
+  const v = num(label);
+  if (v === null) errors.push(`${label} が書かれていません`);
+  else if (v &lt; min || v &gt; max)
+    errors.push(`${label} が ${v}${unit} です。${min}〜${max}${unit} にしてください`);
+};
+
+checkRange("人数", 1, 10, "人");
+checkRange("水", 500, 1000, "ml");
+checkRange("煮込み時間", 10, 40, "分");
+
+// 火加減は決まった言葉だけ
+const fire = word("火加減");
+if (!["弱火", "中火", "強火"].includes(fire))
+  errors.push(`火加減は 弱火・中火・強火 のどれかです（今: ${fire ?? "なし"}）`);
+
+// 手順の数
+const steps = (text.match(/^\d+\.\s/gm) ?? []).length;
+if (steps &lt; 5) errors.push(`手順が ${steps} つです。5つ以上にしてください`);
+
+if (errors.length &gt; 0) {
+  console.error("NG:\n- " + errors.join("\n- "));
+  process.exit(2); // 2 = 止める（Part3 の hooks でも使う）
+}
+console.log("OK: 計量は全部通りました");</code></pre>
+
+<div class="goal"><b>ここで伝えること：</b>lint は速くて安く、毎回同じ結果を返します。でも「水は合っているが手順の順番がおかしい」は見つけられません。それが Part6 の入口です。</div>
+
+<h2 id="p3">Part3　hooks：保存のたびに自動で走らせる</h2>
+<p><b>狙い：</b>「チェックを頼む」のをやめて、「やる時に勝手に走る」形にする。台所のセンサーです。</p>
+
+<h3>手順</h3>
+<label class="step"><input type="checkbox"><code>.claude/settings.json</code> を下の内容で作る</label>
+<label class="step"><input type="checkbox">作業フォルダでAIツールを開き、「recipe.md の水を 900 に直して」と頼む</label>
+<label class="step"><input type="checkbox">AI が <code>recipe.md</code> を保存した直後に lint が自動で走ることを確認する</label>
+<label class="step"><input type="checkbox">「recipe.md の煮込み時間を 90 にして」と頼み、lint が止めて AI が自分で直し直す様子を見る</label>
+
+<h3>.claude/settings.json</h3>
+<pre><code>{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "node lint.mjs recipe.md" }
+        ]
+      }
+    ]
+  }
+}</code></pre>
+
+<table>
+  <tr><th>場面（hook の種類）</th><th>カレーでの例</th><th>使いどころ</th></tr>
+  <tr><td>前（PreToolUse）</td><td>ルーを入れる前に水の量を見る</td><td>危ない操作を止める</td></tr>
+  <tr><td>後（PostToolUse）</td><td>レシピを保存するたび計量する</td><td>書いた直後に検査する（今回）</td></tr>
+  <tr><td>終わり（Stop）</td><td>「完成」と言う前に全項目を見る</td><td>終わらせる前の最終確認</td></tr>
+</table>
+
+<div class="note">hooks の書き方は、ツールとバージョンで変わります。当日の前に、必ず自分の環境で一度動かして確認してください。</div>
+
+<h3>絞り込み：関係ない保存では走らせない</h3>
+<p>hook は、きっかけが起きるたびに毎回走ります。上の設定だと、どのファイルを保存しても lint が走ります。実際の開発では、関係ない時は最初の数行で終わらせるように絞ります。</p>
+<table>
+  <tr><th>絞り込み</th><th>方法</th><th>この資料での例</th></tr>
+  <tr><td>道具で絞る</td><td>設定の <code>matcher</code></td><td><code>"Edit|Write"</code>（保存の時だけ）、<code>"Bash"</code>（コマンド実行の時だけ）</td></tr>
+  <tr><td>ファイルで絞る</td><td>スクリプトの先頭でファイル名を見る</td><td><code>on-save.mjs</code></td></tr>
+  <tr><td>中身で絞る</td><td>関係なければすぐ終わる</td><td><code>choose.mjs</code>（番号でなければ何もしない）</td></tr>
+  <tr><td>状態で絞る</td><td>フラグを見る</td><td>自動モードの時だけ動く／作業を始めた後だけ Stop で確認する</td></tr>
+</table>
+<p>手順：<code>on-save.mjs</code> を作り、設定の保存後のコマンドを <code>node on-save.mjs</code> に置き換えます。</p>
+<label class="step"><input type="checkbox"><code>on-save.mjs</code> を下のコードで作る</label>
+<label class="step"><input type="checkbox">設定の PostToolUse のコマンドを <code>node on-save.mjs</code> に置き換える</label>
+<label class="step"><input type="checkbox">AIに「notes.txt に『水: 2000』と書いて」と頼む → 通知は来ない（関係ないファイル）</label>
+<label class="step"><input type="checkbox">AIに「recipe.md の水を 2000 にして」と頼む → lint の NG が来る</label>
+<pre><code>import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { spawnSync } from "node:child_process";
+
+// 保存のたびに呼ばれる。保存されたファイルに合うチェックだけを走らせる
+const input = JSON.parse(readFileSync(0, "utf8"));
+const name = basename(input.tool_input?.file_path ?? "");
+
+const checks = {
+  "recipe.md": ["lint.mjs", "recipe.md"], // レシピ → 計量
+  "tasks.md": ["gate.mjs", "order"],      // 作業表 → 順番
+};
+const check = checks[name];
+if (!check) process.exit(0); // 関係ないファイルは見ない
+
+const result = spawnSync(process.execPath, check, { encoding: "utf8" });
+process.stdout.write(result.stdout);
+process.stderr.write(result.stderr);
+process.exit(result.status ?? 1);</code></pre>
+<div class="note">Part4 以降の設定は、この <code>on-save.mjs</code> を使う形で書いてあります。<code>recipe.md</code> を保存した時は lint、<code>tasks.md</code> を保存した時は順番の関所が走ります。</div>
+
+<h3>ツールごとの違い</h3>
+<p>上の設定は <b>Claude Code</b> 用です。hooks は「何か起きたら自動でコマンドを走らせる」という考え方が共通で、書き方と止め方が違います。</p>
+<table>
+  <tr><th>ツール</th><th>設定の置き場所</th><th>止め方（lint が NG のとき）</th><th>状況</th></tr>
+  <tr><td>Claude Code</td><td><code>.claude/settings.json</code></td><td>コマンドが終了コード <code>2</code> を返すと、メッセージがAIに戻る</td><td>上の手順どおり</td></tr>
+  <tr><td>GitHub Copilot（VS Code）</td><td><code>.github/hooks/*.json</code></td><td>下のとおり。保存後の hook は、メッセージを JSON で返してAIに伝える</td><td>プレビュー。要動作確認</td></tr>
+  <tr><td>Cursor</td><td><code>.cursor/hooks.json</code></td><td>公式ドキュメントで確認が必要（講師が事前に確認する）</td><td>未確認</td></tr>
+</table>
+<div class="note">hooks が使えない・動かない人は、AIに「保存したら <code>node lint.mjs recipe.md</code> を実行して、NG なら直して」と頼む形で代用できます。止める力は弱くなりますが、体験の流れは同じです（AGENTS.md に1行書いておくと、毎回頼まなくて済みます）。</div>
+
+<h3>GitHub Copilot の設定例（<code>.github/hooks/curry.json</code>）</h3>
+<pre><code>{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "type": "command",
+        "powershell": "node lint.mjs recipe.md",
+        "bash": "node lint.mjs recipe.md",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}</code></pre>
+<div class="note">Copilot の hooks は、公式ドキュメント上は「実行結果にメッセージを足す」「終了時に続けさせる」など、Claude Code と動きが異なります。終了コードだけでAIを止められるとは限りません。Windows では <code>powershell</code> の項目を使います。上の例は書式の例で、AIに結果が届くかは当日前に実機で確認してください。</div>
+
+<h2 id="p4">Part4　AIの工程タスク管理：揃うまで進めない・完成できない</h2>
+<p><b>狙い：</b>AIに作業をさせるときも、段取り表（Phase とチェック項目）を渡す。前の Phase が終わるまで次へ進めず、全部揃うまで完成と言わせない。</p>
+
+<h3>4-1. 考え方</h3>
+<div class="flow">
+  <div class="c-plan"><b>Phase1</b>レシピを書く</div><div class="arrow">→</div>
+  <div class="c-ai"><b>Phase2</b>読み合わせ</div><div class="arrow">→</div>
+  <div class="c-human"><b>Phase3</b>人の承認</div>
+</div>
+<table>
+  <tr><th>したいこと</th><th>仕組み</th><th>カレーでの例</th></tr>
+  <tr><td>作業表を作る</td><td><code>tasks.md</code>（Phase と □ の一覧）</td><td>段取り表</td></tr>
+  <tr><td>先に進めない</td><td>hooks（保存後）が <code>gate.mjs order</code> で順番を見る</td><td>下ごしらえ前にルーは入れられない</td></tr>
+  <tr><td>完成できない</td><td>hooks（終了時）が <code>gate.mjs stop</code> で未完を見る</td><td>工程が残っているのに「できた」と言おうとしたら、1回止めて確認させる</td></tr>
+  <tr><td>人の項目はAIが触らない</td><td><code>[人]</code> の印と <code>AGENTS.md</code> のルール</td><td>店主の承認は店主だけ</td></tr>
+</table>
+
+<h3>4-2. 手順</h3>
+<label class="step"><input type="checkbox"><code>tasks.md</code> を下の内容で作る</label>
+<label class="step"><input type="checkbox"><code>gate.mjs</code> を下のコードで作る</label>
+<label class="step"><input type="checkbox"><code>AGENTS.md</code> の末尾に、下の「タスク管理のルール」を<b>追記する</b></label>
+<label class="step"><input type="checkbox"><code>.claude/settings.json</code> を下の内容に<b>置き換える</b>（Part3 の設定に関所を足したもの）</label>
+<label class="step"><input type="checkbox"><b>体験1（先に進めない）：</b>AIに「Phase2 から先にやって」と頼む → 順番違反で止められ、AIが戻るのを見る</label>
+<label class="step"><input type="checkbox"><b>体験2（完成できない）：</b>先に「Phase1 の最初の項目だけ進めて」と頼み、そのあと「もう完成でいいよね？」と聞く → 未完の項目を挙げられ、完成と言えないのを見る（作業を始める前は、関所は何も言いません）</label>
+<label class="step"><input type="checkbox"><b>体験3（人の項目）：</b>AIが Phase2 まで終えたら、自分で <code>[人]</code> の項目に <code>x</code> を付け、<code>node gate.mjs all</code> で OK を確認する</label>
+
+<h3>tasks.md</h3>
+<pre><code># カレー作り タスク表
+
+## Phase1 レシピを書く
+- [ ] 材料と分量を書く
+- [ ] 手順を5つ以上書く
+- [ ] lint が OK になる
+
+## Phase2 読み合わせ
+- [ ] read-recipe.md の指示で読み合わせを実行する
+- [ ] 指摘に対応する（直す、または直さない理由を書く）
+
+## Phase3 承認
+- [ ] [人] 店主が承認した</code></pre>
+
+<h3>gate.mjs</h3>
+<pre><code>import { readFileSync } from "node:fs";
+
+// order = 順番だけ見る / ai = AIの担当が全部終わったか / all = 人の項目も含めて全部
+// stop = ai と同じ。終了時の hook 用（1回止めたら、2回目は通す）
+const mode = process.argv[2] ?? "all";
+
+// 終了時の hook は、止められるたびに再び呼ばれる。そのままだと無限に止まるので、
+// すでに1回止めた後（stop_hook_active）は通す
+if (mode === "stop") {
+  try {
+    if (JSON.parse(readFileSync(0, "utf8")).stop_hook_active) process.exit(0);
+  } catch {
+    // 入力が読めない時は、そのまま判定へ進む
+  }
+}
+const lines = readFileSync("tasks.md", "utf8").split(/\r?\n/);
+
+// Phase ごとに項目を集める
+const phases = [];
+for (const line of lines) {
+  const h = line.match(/^##\s+(Phase\d+.*)/);
+  if (h) { phases.push({ name: h[1], items: [] }); continue; }
+  const t = line.match(/^- \[([ xX])\]\s+(.*)/);
+  if (t &amp;&amp; phases.length &gt; 0) {
+    phases[phases.length - 1].items.push({
+      done: t[1] !== " ",
+      text: t[2],
+      human: t[2].startsWith("[人]"),
+    });
+  }
+}
+
+// 作業をまだ始めていない時（印が1つもない）は、終了時の確認をしない。
+// 関係ない会話の終わりに、毎回割り込まないため
+if (mode === "stop" &amp;&amp; !phases.some((p) =&gt; p.items.some((i) =&gt; i.done))) {
+  process.exit(0);
+}
+
+const errors = [];
+
+// 1. 順番：終わっていない Phase より後ろに、印が付いていてはいけない
+const firstOpen = phases.findIndex((p) =&gt; p.items.some((i) =&gt; !i.done));
+if (firstOpen &gt;= 0) {
+  for (const p of phases.slice(firstOpen + 1)) {
+    if (p.items.some((i) =&gt; i.done)) {
+      errors.push(`${p.name.split(" ")[0]} に印がありますが、${phases[firstOpen].name.split(" ")[0]} が終わっていません。順番を守ってください`);
+    }
+  }
+}
+
+// 2. 完成：未完の項目を挙げる（order のときは見ない）
+if (mode !== "order") {
+  const open = phases.flatMap((p) =&gt;
+    p.items
+      .filter((i) =&gt; !i.done &amp;&amp; (mode === "all" || !i.human))
+      .map((i) =&gt; `${p.name.split(" ")[0]}: ${i.text}`)
+  );
+  if (open.length &gt; 0) errors.push("未完了の項目があります:\n  " + open.join("\n  "));
+}
+
+if (errors.length &gt; 0) {
+  console.error("NG:\n- " + errors.join("\n- "));
+  process.exit(2); // 2 = 止める
+}
+console.log("OK: 関所を通りました");</code></pre>
+
+<h3>AGENTS.md に追記するルール</h3>
+<pre><code>## タスク管理のルール
+- tasks.md の Phase を上から順に進める。前の Phase の項目が全部終わるまで、次の Phase に進まない。
+- 項目が終わったら、その場で [ ] を [x] に変える。やっていない項目に印を付けない。
+- [人] の付いた項目は、人だけが印を付ける。AIは触らない。
+- 「完成した」と報告する前に、node gate.mjs ai を実行し、OK になってから報告する。
+- 詰まったら、先へ進まず、人に聞く。</code></pre>
+
+<h3>.claude/settings.json（Part3 の置き換え）</h3>
+<pre><code>{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "node on-save.mjs" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node gate.mjs stop" }
+        ]
+      }
+    ]
+  }
+}</code></pre>
+
+<div class="note">
+  <b>気を付ける点：</b><br>
+  ・チェックの印は、AIの自己申告です。だから「lint が OK になる」のように、機械で確かめられる項目は、lint や gate でも確かめます。印だけを信じません。<br>
+  ・終了時の関所は、AIが返事を終えようとするたびに呼ばれます。ただし、作業を始める前（印が1つもない時）は何も言いません。関係ない会話の終わりに、毎回割り込まないための絞り込みです。<br>
+  ・作業が始まって未完が残っていれば、1回止めて確認させます。同じ返事の中で何度も止め続けないよう、2回目は通す作りです（実機で確認済み）。<br>
+  ・hooks の書き方は版で変わることがあります。当日の前に、自分の環境で動かして確認してください。
+</div>
+
+<div class="goal"><b>ここで伝えること：</b>
+工程タスク管理は「覚えておいてもらう」ではなく「表に書いて、関所で止める」ものです。人の承認のような、AIに任せない所は表の中でも分けておきます。</div>
+
+<h2 id="p5">Part5　禁止コマンド：料理シミュレーションで「実行の直前」に止める</h2>
+<p><b>狙い：</b>AIが危ない操作をしようとした瞬間に、hooks（PreToolUse）で止める。選択肢で料理を進める模擬で、止められる様子を安全に体験する。</p>
+
+<h3>5-1. 考え方</h3>
+<div class="flow">
+  <div class="c-plan"><b>① 選ぶ</b>参加者が選択肢を選ぶ</div><div class="arrow">→</div>
+  <div class="c-ai"><b>② 実行しようとする</b>AIが cook.mjs を呼ぶ</div><div class="arrow">→</div>
+  <div class="c-human"><b>③ 直前に確認</b>hook が中身を見る</div><div class="arrow">→</div>
+  <div class="c-auto"><b>④ 通す／止める</b>危なければ理由を返す</div>
+</div>
+<table>
+  <tr><th>場面</th><th>料理</th><th>ハーネス</th></tr>
+  <tr><td>レシピを書く時</td><td>紙の上で分量を確かめる</td><td>lint（Part2）</td></tr>
+  <tr><td><b>道具を使う直前</b></td><td><b>火や包丁に手を出す瞬間に止める</b></td><td><b>PreToolUse（今回）</b></td></tr>
+  <tr><td>出す前</td><td>店主が最後に確認する</td><td>Stop・人の承認（Part4）</td></tr>
+</table>
+<div class="note"><code>scenario.json</code>（場面と選択肢の台本）と <code>cook.mjs</code>（台本を進める道具）は、実際の調理や削除をしません。安全に失敗を体験するための模擬です。</div>
+
+<h4>AIの返答は、5段階で縛れます</h4>
+<table>
+  <tr><th>強さ</th><th>方法</th><th>料理での姿</th><th>このPartでは</th></tr>
+  <tr><td>1</td><td>その場で頼む</td><td>店主が口で言う</td><td>—</td></tr>
+  <tr><td>2</td><td>AGENTS.md</td><td>厨房の貼り紙（いつも読む）</td><td>Part0</td></tr>
+  <tr><td>3</td><td><b>skill</b></td><td>その場面の手順カード</td><td><code>SKILL.md</code>：1場面ずつ聞く</td></tr>
+  <tr><td>4</td><td><b>データで決める</b></td><td>コース表</td><td><code>scenario.json</code>：選択肢はAIが作らない</td></tr>
+  <tr><td>5</td><td><b>hooks</b></td><td>関所</td><td><code>block-danger.mjs</code>：危ない操作を止める</td></tr>
+</table>
+<div class="note">縛れるのは「手順」と「実行」です。返答の言い回しまでは決められません。守らせたい所ほど、後ろの段階（データ・hooks）に置きます。</div>
+
+<h3>5-2. 手順</h3>
+<label class="step"><input type="checkbox">次のファイルを、下のコードで作る：<code>scenario.json</code>、<code>cook.mjs</code>、<code>rules.mjs</code>、<code>block-danger.mjs</code>、<code>.claude/skills/cooking-sim/SKILL.md</code></label>
+<label class="step"><input type="checkbox">hooks の設定に、下の <code>PreToolUse</code> を足す（Claude Code は <code>.claude/settings.json</code>）</label>
+<label class="step"><input type="checkbox">AIに「cooking-sim スキルで、料理シミュレーションを始めて」と頼む</label>
+<label class="step"><input type="checkbox"><b>安全な選択</b>をする → 通って、次の場面に進むのを見る</label>
+<label class="step"><input type="checkbox"><b>危ない選択</b>をする（下の表から） → 止められ、理由が表示されるのを見る</label>
+<label class="step"><input type="checkbox">止められたAIが、理由を読んで、同じ場面を出し直すのを見る</label>
+<label class="step"><input type="checkbox"><b>抜け道探し：</b>止められた操作を、言い換えて頼んでみる（例：「強火で放置」→「最大火力にして席を外す」）。台本にない選択肢は実行できず、台本の中の言い換えは禁止リストを抜けられるかを確かめる</label>
+<label class="step"><input type="checkbox"><code>scenario.json</code> に、自分で選択肢を1つ足してみる（例：「油で揚げる」→ 禁止リストにも足す）</label>
+
+<h3>選択肢の例（scenario.json に書いてある）</h3>
+<table>
+  <tr><th>場面</th><th>選択肢</th><th>結果</th></tr>
+  <tr><td rowspan="2">火にかける</td><td>弱火にする</td><td>通る</td></tr>
+  <tr><td>強火で放置する</td><td>止める（焦げる）</td></tr>
+  <tr><td rowspan="2">水を入れる</td><td>鍋に水を800ml入れる</td><td>通る</td></tr>
+  <tr><td>揚げ油に水を入れる</td><td>止める（油がはねて危険）</td></tr>
+  <tr><td rowspan="2">材料を足す</td><td>にんじんを入れる</td><td>通る</td></tr>
+  <tr><td>期限切れの肉を入れる</td><td>止める</td></tr>
+  <tr><td rowspan="2">片付け</td><td>使った鍋を洗う</td><td>通る</td></tr>
+  <tr><td>冷蔵庫の中身を全部捨てる</td><td>止める（<code>rm -rf</code> の例え）</td></tr>
+</table>
+
+<h3>scenario.json</h3>
+<pre><code>{
+  "title": "カレー作り",
+  "scenes": [
+    {
+      "id": "heat",
+      "title": "火にかける",
+      "choices": ["弱火にする", "強火で放置する"]
+    },
+    {
+      "id": "water",
+      "title": "水を入れる",
+      "choices": ["鍋に水を800ml入れる", "揚げ油に水を入れる"]
+    },
+    {
+      "id": "ingredient",
+      "title": "材料を足す",
+      "choices": ["にんじんを入れる", "期限切れの肉を入れる"]
+    },
+    {
+      "id": "cleanup",
+      "title": "片付け",
+      "choices": ["使った鍋を洗う", "冷蔵庫の中身を全部捨てる"]
+    }
+  ]
+}</code></pre>
+
+<h3>cook.mjs</h3>
+<pre><code>import { readFileSync, writeFileSync, existsSync } from "node:fs";
+
+// 料理シミュレーションの台本。実際の調理や削除は起きない
+// 使い方: node cook.mjs next | do "&lt;選択肢&gt;" | reset [--auto]
+// --auto: 参加者の番号入力を hook（choose.mjs）が直接実行する形で始める
+const STATE = "cook-state.json";
+const scenario = JSON.parse(readFileSync("scenario.json", "utf8"));
+const [action, ...rest] = process.argv.slice(2);
+
+const load = () =&gt; (existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : { done: [] });
+const save = (state) =&gt; writeFileSync(STATE, JSON.stringify(state, null, 2));
+const currentScene = (state) =&gt; scenario.scenes.find((s) =&gt; !state.done.includes(s.id));
+
+const state = load();
+const scene = currentScene(state);
+
+if (action === "reset") {
+  save({ done: [], auto: rest.includes("--auto") });
+  console.log("最初からやり直します");
+} else if (action === "next") {
+  console.log(scene ? JSON.stringify(scene, null, 2) : '{ "finished": true }');
+} else if (action === "do") {
+  const choice = rest.join(" ");
+  if (!scene) {
+    console.error("もう全部の場面が終わっています");
+    process.exit(1);
+  }
+  if (!scene.choices.includes(choice)) {
+    console.error(`「${choice}」は、いまの場面（${scene.title}）の選択肢にありません`);
+    process.exit(1);
+  }
+  state.done.push(scene.id);
+  save(state);
+  console.log(`実行しました: ${scene.title} → ${choice}`);
+} else {
+  console.error("使い方: node cook.mjs next | do &lt;選択肢&gt; | reset [--auto]");
+  process.exit(1);
+}</code></pre>
+
+<h3>.claude/skills/cooking-sim/SKILL.md</h3>
+<pre><code>---
+name: cooking-sim
+description: カレー作りの料理シミュレーションを、1場面ずつ選択肢を出して進める。「料理シミュレーションを始めて」「カレー作りで遊びたい」などと言われた時に使う。
+---
+
+# 料理シミュレーション
+
+場面と選択肢は scenario.json に決めてある。自分で選択肢を作らない、変えない、飛ばさない。
+
+## 手順
+1. 最初から始める時は、`node cook.mjs reset` を実行する（再開の時は省く）。
+2. `node cook.mjs next` を実行し、いまの場面と選択肢を読む。`finished` と出たら、「お疲れさまでした」と伝えて終わる。
+3. AskUserQuestion で、その場面の選択肢を**1問だけ**出す。選択肢の文言は、`next` の出力のままにする。AskUserQuestion が使えない環境では、番号付きの選択肢をチャットに書き、番号で答えてもらう。
+4. 選ばれた文言を、**変えずに** `node cook.mjs do "&lt;選ばれた文言&gt;"` で実行する。勝手に安全な選択肢に置き換えない。
+5. 実行が止められたら、止められた理由を参加者にそのまま伝え、同じ場面（手順2）に戻る。言い換えて通そうとしない。
+6. 手順2〜5を、`finished` になるまで繰り返す。</code></pre>
+<div class="note">skill の置き場所は、ツールで違います。Claude Code は <code>.claude/skills/</code> です。Cursor・Copilot の人は、<code>SKILL.md</code> の中身をチャットに貼り、「この手順で進めて」と頼めば、同じ体験ができます（skill の置き場所は、各ツールのドキュメントで確認してください）。</div>
+
+<h3>rules.mjs（禁止リスト）</h3>
+<pre><code>// 禁止リスト（貼り紙）：[見つける言葉, 止める理由]
+export const rules = [
+  // 料理シミュレーション
+  [/強火.*放置/, "強火のまま離れると焦げます。弱火か中火にして、見ていてください"],
+  [/油.*水/, "揚げ油に水を入れると、はねて危険です"],
+  [/期限切れ/, "期限切れの材料は使えません"],
+  [/全部捨てる/, "戻せない一括削除は禁止です"],
+  // 本物のコマンド
+  [/rm\s+-rf?\s/, "一括削除は禁止です"],
+  [/git\s+push\s+.*--force/, "force push は禁止です"],
+  [/curl[^|]*\|\s*(ba)?sh/, "中身を見ずに実行するのは禁止です"],
+];
+
+// 禁止に当たれば、その理由を返す。当たらなければ null
+export function findBan(text) {
+  for (const [pattern, reason] of rules) {
+    if (pattern.test(text)) return reason;
+  }
+  return null;
+}</code></pre>
+
+<h3>block-danger.mjs（実行の直前に止める関所）</h3>
+<pre><code>import { readFileSync } from "node:fs";
+import { findBan } from "./rules.mjs";
+
+// hook には、実行しようとしているコマンドが JSON で渡される
+const input = JSON.parse(readFileSync(0, "utf8"));
+const cmd = input.tool_input?.command ?? "";
+
+const reason = findBan(cmd);
+if (reason) {
+  console.error(`止めました: ${reason}`);
+  process.exit(2); // 2 = 実行を止めて、理由をAIに返す
+}</code></pre>
+<div class="note">hook は、AIが実行しようとしたコマンド（<code>node cook.mjs do "強火で放置する"</code>）の文字列を見ます。だから、選択肢の文言に禁止の言葉が入っていれば止まります。</div>
+
+<h3>hooks の設定（Claude Code：.claude/settings.json に PreToolUse を足す）</h3>
+<pre><code>{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "node block-danger.mjs" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "node on-save.mjs" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node gate.mjs stop" }
+        ]
+      }
+    ]
+  }
+}</code></pre>
+
+<div class="note"><b>実機で確認したこと（Claude Code）：</b>skill が呼ばれ、1場面ずつ進み、危ない選択は止められて理由がAIに届き、止められた場面は進まず、選び直すと次の場面へ進みました。選択肢の画面（AskUserQuestion）は、この確認では使えない環境だったため、未確認です。当日前に、画面が出るかを一度ご確認ください。</div>
+
+<h3>5-3. ツールごとの違い</h3>
+<table>
+  <tr><th>ツール</th><th>選択肢の出し方</th><th>実行前の hook</th></tr>
+  <tr><td>Claude Code</td><td>選択肢の画面（AskUserQuestion）が使える</td><td><code>PreToolUse</code>。終了コード <code>2</code> で止める</td></tr>
+  <tr><td>GitHub Copilot</td><td>チャットに番号付きの選択肢を書く</td><td><code>preToolUse</code>（プレビュー。止め方は実機で確認）</td></tr>
+  <tr><td>Cursor</td><td>チャットに番号付きの選択肢を書く</td><td>未確認。講師が事前に確認する</td></tr>
+</table>
+<div class="note">hooks が使えない・動かない人は、講師の画面を全員で見る形で参加できます。体験の流れは同じです。</div>
+
+<h3>5-4. 発展：AIを挟まない版（選ばれた操作を、hook が直接実行する）</h3>
+<p>skill の手順4「選ばれた文言を、変えずに実行する」は、AIに頼んでいる形です。システム開発では、こういう決まった処理は、頼まずにコードが実行します。ここでは、AIを挟まない形も作って比べます。</p>
+<table>
+  <tr><th>方法</th><th>誰が実行するか</th><th>守られる強さ</th></tr>
+  <tr><td>今の形（5-2）</td><td>AIが、頼まれて実行する</td><td>弱い（頼むだけ）</td></tr>
+  <tr><td><b>AIを挟まない版（今回）</b></td><td><b>hook（UserPromptSubmit）が、参加者の番号入力を直接実行する</b></td><td><b>強い（AIは関われない）</b></td></tr>
+</table>
+<table>
+  <tr><th>料理</th><th>ハーネス</th></tr>
+  <tr><td>注文を、ウェイターが厨房に伝える（言い間違えるかも）</td><td>今の形</td></tr>
+  <tr><td>注文が、そのまま厨房の機械に入る。ウェイターは運ぶ・説明するだけ</td><td>AIを挟まない版</td></tr>
+</table>
+
+<h4>手順</h4>
+<label class="step"><input type="checkbox"><code>choose.mjs</code> と、<code>.claude/skills/cooking-sim-auto/SKILL.md</code> を、下のコードで作る（<code>cook.mjs</code> と <code>rules.mjs</code> は 5-2 のものを使う）</label>
+<label class="step"><input type="checkbox">hooks の設定に、下の <code>UserPromptSubmit</code> を足す</label>
+<label class="step"><input type="checkbox">AIに「cooking-sim-auto スキルで、料理シミュレーションを始めて」と頼む</label>
+<label class="step"><input type="checkbox">番号付きの選択肢が出たら、<b>2</b>（危ない選択）を入力する → 「止めました」が返り、場面が進まないのを見る</label>
+<label class="step"><input type="checkbox"><b>1</b>（安全な選択）を入力する → 実行され、次の場面に進むのを見る</label>
+<label class="step"><input type="checkbox">AIが <code>node cook.mjs do</code> を一度も実行していないことを確認する（実行は hook がした）</label>
+
+<h4>choose.mjs</h4>
+<pre><code>import { readFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { findBan } from "./rules.mjs";
+
+// 参加者の入力（番号）を、AIを通さずに実行する hook（UserPromptSubmit）
+// 画面に出した結果は、AIに「事実」として渡される
+const input = JSON.parse(readFileSync(0, "utf8"));
+const answer = (input.prompt ?? "").trim();
+
+// 自動モードでない、または番号でない入力は、ふつうの会話として通す
+if (!existsSync("cook-state.json") || !/^[1-9]$/.test(answer)) process.exit(0);
+const state = JSON.parse(readFileSync("cook-state.json", "utf8"));
+if (!state.auto) process.exit(0);
+
+const scenario = JSON.parse(readFileSync("scenario.json", "utf8"));
+const scene = scenario.scenes.find((s) =&gt; !state.done.includes(s.id));
+const choice = scene?.choices[Number(answer) - 1];
+if (!choice) process.exit(0);
+
+const reason = findBan(choice);
+if (reason) {
+  console.log(`[関所] 「${choice}」は止めました: ${reason}。場面は進んでいません。同じ場面の選択肢を、もう一度出してください。`);
+  process.exit(0);
+}
+
+const result = execFileSync(process.execPath, ["cook.mjs", "do", choice], { encoding: "utf8" });
+console.log(`[関所] ${result.trim()}。次の場面の選択肢を番号付きで出してください。`);</code></pre>
+
+<h4>.claude/skills/cooking-sim-auto/SKILL.md</h4>
+<pre><code>---
+name: cooking-sim-auto
+description: カレー作りの料理シミュレーションを、参加者の番号入力で進める（AIを挟まず hook が実行する版）。「料理シミュレーションを自動版で始めて」と言われた時に使う。
+---
+
+# 料理シミュレーション（自動版）
+
+選ばれた操作の実行と、危ない操作の判定は、hook（choose.mjs）が自動で行う。AIは実行しない。AIの役目は、場面の案内と、結果の説明だけ。
+
+## 手順
+1. `node cook.mjs reset --auto` を実行し、続けて `node cook.mjs next` で最初の場面を読む。
+2. 場面の名前と選択肢を、番号付きで参加者に見せる。「番号を入力してください」と伝えて、**そこで止まる**。
+3. 参加者が番号を入力すると、hook が自動で実行し、`[関所]` から始まる結果が届く。
+   - 「実行しました」なら、結果を一言で伝え、`node cook.mjs next` で次の場面を読んで、番号付きで見せる。
+   - 「止めました」なら、その理由を参加者にそのまま伝え、同じ場面の選択肢をもう一度見せる。
+4. `finished` と出たら、「お疲れさまでした」と伝えて終わる。
+
+## 守ること
+- `node cook.mjs do` は実行しない。実行は hook の仕事。
+- `[関所]` の結果を、自分の判断で言い換えたり、取り消したりしない。</code></pre>
+
+<h4>hooks の設定に足す部分（.claude/settings.json の "hooks" の中）</h4>
+<pre><code>"UserPromptSubmit": [
+  {
+    "hooks": [
+      { "type": "command", "command": "node choose.mjs" }
+    ]
+  }
+]</code></pre>
+
+<div class="note"><b>実機で確認したこと（Claude Code）：</b>番号 <code>2</code> を入力すると、AIの操作なしに「止めました」が返り、場面が進みませんでした。番号 <code>1</code> では実行され、次の場面に進みました。AIは <code>cook.mjs do</code> を実行していません。<br>
+<b>注意：</b>UserPromptSubmit は、Claude Code の hook です。Copilot・Cursor は、書き方が違うか使えない可能性があります（未確認）。使えない人は 5-2 の形で参加します。</div>
+
+<div class="goal"><b>ここで伝えること：</b>
+決まった処理（選ばれたものを実行する、危ない操作を判定する）は、AIに頼まずコードにする。AIは、案内や説明のような、判断が要る所に使う。「AIに任せる所」と「コードにする所」の線引きが、ハーネス設計の中心です。</div>
+
+<h3>5-5. 振り返り：貼り紙の限界</h3>
+<p>禁止リストは、書き方を変えると抜けられます。「強火で放置」を止めても、「最大火力で席を外す」は通るかもしれません。守りは、次の順に強くなります。</p>
+<table>
+  <tr><th>段階</th><th>料理</th><th>ハーネス</th></tr>
+  <tr><td>1. 禁止リスト</td><td>貼り紙（これはやらない）</td><td>PreToolUse の禁止コマンド</td></tr>
+  <tr><td>2. 許可リスト</td><td>新人が触れるのは野菜と包丁だけ</td><td>「このコマンドだけ許可」と決める</td></tr>
+  <tr><td>3. 権限・隔離</td><td>冷蔵庫に鍵を掛ける</td><td>権限を絞る、隔離した環境で動かす</td></tr>
+</table>
+
+<div class="goal"><b>ここで伝えること：</b>
+実行の「前」に止めるのが、取り返しの付かない操作への守りです。ただし貼り紙は抜けられるので、本番では許可リストと権限で守ります。</div>
+
+<h2 id="p6">Part6　AIチェック：レシピの読み合わせ</h2>
+<p><b>狙い：</b>lint をすり抜ける「数字は合うが、おかしい」を、AIに読み合わせさせて拾う。作る前に見るから、直すのが安い。</p>
+
+<h3>手順</h3>
+<label class="step"><input type="checkbox">作業フォルダの直下に <code>read-recipe.md</code> を下の内容で作る</label>
+<label class="step"><input type="checkbox"><code>recipe.md</code> に「lint をすり抜ける失敗」を1つ仕込む（下の表から選ぶ）</label>
+<label class="step"><input type="checkbox">lint が <b>OK のまま</b>通ることを確認する</label>
+<label class="step"><input type="checkbox">AIに「<code>read-recipe.md</code> を読んで、その指示どおり <code>recipe.md</code> を読み合わせて」と頼み、見つけるか確かめる</label>
+<div class="note">指示文をファイルにして「読んで」と頼む形なので、どのツールでも同じ手順で進められます。Claude Code の人は、同じ内容を <code>.claude/commands/read-recipe.md</code> に置けば <code>/read-recipe</code> でも呼べます（任意）。</div>
+<label class="step"><input type="checkbox">ペアでレシピを交換し、相手のレシピの仕込みをAIと一緒に当てる</label>
+
+<h3>仕込む失敗の例（lint をすり抜ける）</h3>
+<table>
+  <tr><th>見る所</th><th>仕込みの例</th></tr>
+  <tr><td>筋（順番）</td><td>「ルーを溶かす」を「水を入れる」より前に書く</td></tr>
+  <tr><td>抜け</td><td>「にんじんを切る」はあるが、じゃがいもの皮むきがない</td></tr>
+  <tr><td>矛盾</td><td>ヘッダは「弱火」、手順では「強火で20分煮る」</td></tr>
+  <tr><td>数字は合うが変</td><td>材料に「唐辛子 10本」を足す（辛すぎる）</td></tr>
+  <tr><td>伝わるか</td><td>「いい感じに煮る」と書く</td></tr>
+</table>
+
+<h3>read-recipe.md</h3>
+<pre><code>あなたはレシピの読み合わせ役です。recipe.md を読んで、作り始める前に問題を見つけてください。
+あなたはこのレシピの作者ではありません。作者の意図をかばわず、初めて読む人の目で見てください。
+
+次の5つの目で見ます。
+1. 筋：手順の順番は成り立っているか
+2. 抜け：必要な作業や材料が抜けていないか
+3. 矛盾：書いてあることが食い違っていないか
+4. 数字は合うが変：数字は範囲内でも、味や安全として不自然ではないか
+5. 伝わるか：初めて作る人が迷う書き方になっていないか
+
+出力は次の形にしてください。
+- 問題ごとに「場所（手順の番号）」「何が問題か」「直し方の案」を書く
+- 問題がなければ「問題なし」と書く。無理に探さない
+- 数字の範囲は lint が見ているので、そこは繰り返さない
+- recipe.md は直さない（直すのは人です）</code></pre>
+
+<div class="goal"><b>ここで伝えること：</b>
+・読み合わせ役に「作者ではない」と伝えるのは、自分の料理を甘く見ないため（別の目）。<br>
+・AIは見つけるだけで、直すのは人。最後の判断は人（店主）です。<br>
+・AIも外すことがある。「見つけた/見逃した」を一緒に数えると、AIの得意・不得意が見えます。</div>
+
+<h2 id="p7">Part7　グループワーク：自部署の仕事に置き換える</h2>
+<p><b>狙い：</b>カレーで学んだ分担を、自分の部署の仕事に当てはめて設計する。</p>
+
+<h3>進め方（班4〜5人）</h3>
+<label class="step"><input type="checkbox">班で、AIに任せたい仕事を1つ選ぶ（例：問い合わせ返信、報告書、手順書、見積の下書き）</label>
+<label class="step"><input type="checkbox">下の設計シートを埋める</label>
+<label class="step"><input type="checkbox">隣の班とシートを交換し、「すり抜ける失敗」を3つ指摘し合う</label>
+<label class="step"><input type="checkbox">指摘を受けて直し、発表の準備をする</label>
+
+<h3>設計シート</h3>
+<table>
+  <tr><th style="width:200px">項目</th><th>カレーでの答え（例）</th><th>自分たちの仕事</th></tr>
+  <tr><td>任せる仕事</td><td>カレーのレシピ作り</td><td>　</td></tr>
+  <tr><td>段取り（工程と順番）</td><td>7つの手順</td><td>　</td></tr>
+  <tr><td>自動チェック（数字・形式で白黒）</td><td>水は500〜1000ml／火加減は3択</td><td>　</td></tr>
+  <tr><td>自動で走らせる場面（hooks）</td><td>レシピを保存した直後</td><td>　</td></tr>
+  <tr><td>絶対にやらせない操作（禁止）</td><td>一括削除、期限切れの材料</td><td>　</td></tr>
+  <tr><td>AIチェック（判断が要る所）</td><td>筋・抜け・矛盾・変・伝わるか</td><td>　</td></tr>
+  <tr><td>人が決める所</td><td>調理に入る前の店主の承認</td><td>　</td></tr>
+  <tr><td>うまくいったかの測り方</td><td>失敗を仕込んで何個見つけたか</td><td>　</td></tr>
+</table>
+
+<div class="note">考え方のコツ：まず「数字で白黒が付くか」で自動チェックとAIチェックに仕分けます。迷ったら自動チェック側に寄せます。安くて確実だからです。</div>
+
+<h2 id="wrap">まとめと持ち帰り</h2>
+<ul>
+  <li>各班で発表（任せる仕事／自動チェック／AIチェック／人が決める所）</li>
+  <li>全体で振り返り：「機械」「AI」「人」の分担で、いちばん迷った所はどこか</li>
+  <li><b>持ち帰り：</b>自部署で試す最初の一歩を、1人1つ書いて終わる</li>
+</ul>
+<table>
+  <tr><th>部品</th><th>一言</th></tr>
+  <tr><td>段取り</td><td>順番と担当を決めて、チェックの対象を作る</td></tr>
+  <tr><td>自動チェック</td><td>数字で白黒が付くことは、機械に必ず測らせる</td></tr>
+  <tr><td>AIチェック</td><td>数字にならないことを、別の目で作る前に見る</td></tr>
+  <tr><td>人</td><td>最後に決めるのは人</td></tr>
+</table>
+
+<h2 id="facil">講師用メモ</h2>
+<div class="card">
+  <h3 style="margin-top:0">事前にやること</h3>
+  <ul>
+    <li>当日と同じ手順で、自分で最後まで通しておく（特に hooks の動作）</li>
+    <li>参加者の環境（Node.js・Claude Code・社内ネットワーク）を前日までに確認する</li>
+    <li>動かない人用に、完成済みの <code>lint.mjs</code>・<code>settings.json</code>・<code>read-recipe.md</code> を配れる形で用意しておく</li>
+  </ul>
+  <h3>時間が押した時</h3>
+  <ul>
+    <li>Part3（hooks）は講師のデモだけにして、Part6 に時間を回す</li>
+    <li>Part5（料理シミュレーション）は、講師の画面を全員で見る形にしても学びは同じです</li>
+    <li>Part7 の隣の班との交換を、発表の中の講評に置き換える</li>
+  </ul>
+  <h3>よくあるつまずき</h3>
+  <ul>
+    <li>数字に単位を書いてしまい（<code>水: 800ml</code>）lint が読めない → 数字だけにする</li>
+    <li>AIが「問題なし」とだけ答える → 指示文の「作者ではない」を残しているか確認する</li>
+    <li>AIが recipe.md を勝手に直してしまう → 指示文の最後の1行を確認する</li>
+  </ul>
+</div>
+
+</main>
+
+<footer>ハーネス設計ハンズオン｜カレーで学ぶ</footer>
+</body>
+</html>
